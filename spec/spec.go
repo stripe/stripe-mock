@@ -99,6 +99,13 @@ var supportedSchemaFields = []string{
 	// A stable identifier for schema elements, used for tracking across spec
 	// versions. Not needed by stripe-mock.
 	"x-stableId",
+
+	// Bounds on array length and map size. stripe-mock doesn't enforce these,
+	// so they're safe to ignore.
+	"maxItems",
+	"maxProperties",
+	"minItems",
+	"minProperties",
 }
 
 // Schema is a struct representing a JSON schema.

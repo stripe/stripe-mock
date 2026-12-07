@@ -61,6 +61,34 @@ func TestUnmarshal_ObjectWithAdditionalPropertiesDefault(t *testing.T) {
 	assert.Nil(t, schema.AdditionalProperties)
 }
 
+func TestUnmarshal_ArrayWithSizeBounds(t *testing.T) {
+	data := []byte(`{
+		"type": "array",
+		"items": {"type": "string"},
+		"maxItems": 10,
+		"minItems": 1
+	}`)
+	var schema Schema
+	err := json.Unmarshal(data, &schema)
+	assert.NoError(t, err)
+	assert.Equal(t, "array", schema.Type)
+	assert.Equal(t, "string", schema.Items.Type)
+}
+
+func TestUnmarshal_ObjectWithSizeBounds(t *testing.T) {
+	data := []byte(`{
+		"type": "object",
+		"additionalProperties": {"type": "string"},
+		"maxProperties": 250,
+		"minProperties": 1
+	}`)
+	var schema Schema
+	err := json.Unmarshal(data, &schema)
+	assert.NoError(t, err)
+	assert.Equal(t, "object", schema.Type)
+	assert.Equal(t, "string", schema.AdditionalProperties.Type)
+}
+
 func TestUnmarshal_UnsupportedField(t *testing.T) {
 	// We don't support 'const'
 	data := []byte(`{const: "hello"}`)
