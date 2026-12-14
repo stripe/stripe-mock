@@ -105,11 +105,8 @@ func TestUnmarshal_StringWithLengthBounds(t *testing.T) {
 func TestUnmarshal_NumberWithBounds(t *testing.T) {
 	data := []byte(`{
 		"type": "number",
-		"minimum": 0,
-		"exclusiveMinimum": true,
-		"maximum": 100,
-		"exclusiveMaximum": false,
-		"multipleOf": 0.01
+		"minimum": 0.01,
+		"maximum": 100
 	}`)
 	var schema Schema
 	err := json.Unmarshal(data, &schema)
