@@ -106,6 +106,12 @@ var supportedSchemaFields = []string{
 	"maxProperties",
 	"minItems",
 	"minProperties",
+
+	// Bounds on string length and numeric values. stripe-mock doesn't enforce
+	// these, so they're safe to ignore.
+	"maximum",
+	"minLength",
+	"minimum",
 }
 
 // Schema is a struct representing a JSON schema.

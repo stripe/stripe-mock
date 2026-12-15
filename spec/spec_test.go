@@ -89,6 +89,31 @@ func TestUnmarshal_ObjectWithSizeBounds(t *testing.T) {
 	assert.Equal(t, "string", schema.AdditionalProperties.Type)
 }
 
+func TestUnmarshal_StringWithLengthBounds(t *testing.T) {
+	data := []byte(`{
+		"type": "string",
+		"maxLength": 63,
+		"minLength": 8
+	}`)
+	var schema Schema
+	err := json.Unmarshal(data, &schema)
+	assert.NoError(t, err)
+	assert.Equal(t, "string", schema.Type)
+	assert.Equal(t, 63, schema.MaxLength)
+}
+
+func TestUnmarshal_NumberWithBounds(t *testing.T) {
+	data := []byte(`{
+		"type": "number",
+		"minimum": 0.01,
+		"maximum": 100
+	}`)
+	var schema Schema
+	err := json.Unmarshal(data, &schema)
+	assert.NoError(t, err)
+	assert.Equal(t, "number", schema.Type)
+}
+
 func TestUnmarshal_UnsupportedField(t *testing.T) {
 	// We don't support 'const'
 	data := []byte(`{const: "hello"}`)
