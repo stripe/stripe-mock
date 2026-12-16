@@ -125,9 +125,15 @@ var supportedSchemaFields = []string{
 // were to silently ignore them, stripe-mock would generate or accept the wrong
 // data, so encountering one is an error until stripe-mock supports it.
 var unsupportedSchemaFields = []string{
+	// Alternate reference forms. We only resolve `$ref`, so a schema using one
+	// of these would load with no type and no reference.
+	"$dynamicRef",
+	"$recursiveRef",
+
 	"allOf",
 	"const",
 	"contains",
+	"dependencies",
 	"dependentRequired",
 	"dependentSchemas",
 	"discriminator",

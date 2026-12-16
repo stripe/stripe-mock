@@ -2,6 +2,7 @@ package spec
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	assert "github.com/stretchr/testify/require"
@@ -121,6 +122,18 @@ func TestUnmarshal_UnsupportedField(t *testing.T) {
 	var schema Schema
 	err := json.Unmarshal(data, &schema)
 	assert.EqualError(t, err, "unsupported field in JSON schema: 'const'")
+}
+
+func TestUnmarshal_UnsupportedFieldsAreErrors(t *testing.T) {
+	for _, field := range unsupportedSchemaFields {
+		t.Run(field, func(t *testing.T) {
+			data := []byte(fmt.Sprintf(`{"type": "object", %q: {}}`, field))
+			var schema Schema
+			err := json.Unmarshal(data, &schema)
+			assert.EqualError(t, err,
+				fmt.Sprintf("unsupported field in JSON schema: '%s'", field))
+		})
+	}
 }
 
 func TestUnmarshal_UnrecognizedField(t *testing.T) {
