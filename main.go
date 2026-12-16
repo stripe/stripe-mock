@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/stripe/stripe-mock/server"
 )
@@ -88,6 +89,10 @@ func main() {
 	stripeSpec, err := server.LoadSpec(specBytes, options.specPath)
 	if err != nil {
 		abort(err.Error())
+	}
+	if fields := stripeSpec.UnrecognizedSchemaFields(); len(fields) > 0 {
+		fmt.Fprintf(os.Stderr, "Warning: ignoring unrecognized JSON schema field(s) in OpenAPI spec: %s\n",
+			strings.Join(fields, ", "))
 	}
 
 	fixtures, err := server.LoadFixtures(fixtureBytes, options.fixturesPath)

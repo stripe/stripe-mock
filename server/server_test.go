@@ -280,10 +280,15 @@ func initTestSpec() {
 //
 
 func TestCanLoadEmbeddedSpecs(t *testing.T) {
-	_, err := LoadSpec(embedded.OpenAPISpec, "")
-	assert.NoError(t, err)
-	_, err = LoadSpec(embedded.BetaOpenAPISpec, "")
-	assert.NoError(t, err)
+	for name, specBytes := range map[string][]byte{
+		"stable": embedded.OpenAPISpec,
+		"beta":   embedded.BetaOpenAPISpec,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := LoadSpec(specBytes, "")
+			assert.NoError(t, err)
+		})
+	}
 }
 
 func TestDoubleSlashFixHandler(t *testing.T) {
