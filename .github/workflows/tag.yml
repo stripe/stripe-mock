@@ -42,7 +42,7 @@ jobs:
       - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         id: gh-api-token
         with:
-          app-id: ${{ secrets.GH_APP_STRIPE_OPENAPI_APP_ID }}
+          app-id: ${{ vars.GH_APP_STRIPE_OPENAPI_APP_ID }}
           private-key: ${{ secrets.GH_APP_STRIPE_OPENAPI_PRIVATE_KEY }}
           # The token's only use is creating a tag ref in this repository. Scope
           # defaults to the current repository when owner and repositories are unset.
