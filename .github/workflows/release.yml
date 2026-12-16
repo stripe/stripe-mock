@@ -8,12 +8,9 @@ permissions: {}
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
-    # Docker Hub's OIDC connection only issues push tokens to jobs in this
-    # environment, and only v[0-9]* tags can deploy to it.
     environment: release
     permissions:
       contents: read
-      # Exchanged for a short-lived Docker Hub token in the Docker Login step.
       id-token: write
     steps:
       - name: Code checkout
