@@ -3,6 +3,8 @@ package spec
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
+	"strings"
 )
 
 //
@@ -58,8 +60,13 @@ type Info struct {
 }
 
 // This is a list of fields that either we handle properly or we're confident
-// it's safe to ignore. If a field not in this list appears in the OpenAPI spec,
-// then we'll get an error so we remember to update stripe-mock to support it.
+// it's safe to ignore. Fields not in this list are handled as follows:
+//
+//   - Vendor extensions (prefixed with `x-`) are silently ignored.
+//   - Fields in unsupportedSchemaFields cause an error, since ignoring them
+//     would change the meaning of the schema.
+//   - Anything else is ignored, but recorded so it can be surfaced as a warning
+//     at startup (see Spec.UnrecognizedSchemaFields).
 var supportedSchemaFields = []string{
 	"$ref",
 	"additionalProperties",
@@ -114,6 +121,34 @@ var supportedSchemaFields = []string{
 	"minimum",
 }
 
+// These are fields that change what values a schema accepts or produces. If we
+// were to silently ignore them, stripe-mock would generate or accept the wrong
+// data, so encountering one is an error until stripe-mock supports it.
+var unsupportedSchemaFields = []string{
+	// Alternate reference forms. We only resolve `$ref`, so a schema using one
+	// of these would load with no type and no reference.
+	"$dynamicRef",
+	"$recursiveRef",
+
+	"allOf",
+	"const",
+	"contains",
+	"dependencies",
+	"dependentRequired",
+	"dependentSchemas",
+	"discriminator",
+	"else",
+	"if",
+	"not",
+	"oneOf",
+	"patternProperties",
+	"prefixItems",
+	"propertyNames",
+	"then",
+	"unevaluatedItems",
+	"unevaluatedProperties",
+}
+
 // Schema is a struct representing a JSON schema.
 type Schema struct {
 	// AdditionalProperties is either a nil to indicate that no additional
@@ -139,6 +174,10 @@ type Schema struct {
 	XExpandableFields   *[]string           `json:"x-expandableFields,omitempty"`
 	XExpansionResources *ExpansionResources `json:"x-expansionResources,omitempty"`
 	XResourceID         string              `json:"x-resourceId,omitempty"`
+
+	// unrecognizedFields are fields found while unmarshaling that stripe-mock
+	// doesn't know about and has ignored.
+	unrecognizedFields []string
 }
 
 func (s *Schema) String() string {
@@ -163,9 +202,17 @@ func (s *Schema) UnmarshalJSON(data []byte) error {
 	for _, supportedField := range supportedSchemaFields {
 		delete(rawFields, supportedField)
 	}
-	for unsupportedField := range rawFields {
-		return fmt.Errorf(
-			"unsupported field in JSON schema: '%s'", unsupportedField)
+	for _, unsupportedField := range unsupportedSchemaFields {
+		if _, ok := rawFields[unsupportedField]; ok {
+			return fmt.Errorf(
+				"unsupported field in JSON schema: '%s'", unsupportedField)
+		}
+	}
+	var unrecognizedFields []string
+	for field := range rawFields {
+		if !strings.HasPrefix(field, "x-") {
+			unrecognizedFields = append(unrecognizedFields, field)
+		}
 	}
 
 	// Define a second type that's identical to Schema, but distinct, so that when
@@ -179,6 +226,7 @@ func (s *Schema) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*s = Schema(inner)
+	s.unrecognizedFields = unrecognizedFields
 
 	additionalPropertiesBool, ok := additionalPropertiesValue.(bool)
 
@@ -264,3 +312,66 @@ type Spec struct {
 // StatusCode is a type for the response status code of an HTTP operation in an
 // OpenAPI specification.
 type StatusCode string
+
+// UnrecognizedSchemaFields returns the sorted, de-duplicated names of any
+// fields that appeared in the spec's schemas but that stripe-mock doesn't
+// recognize and therefore ignored.
+func (s *Spec) UnrecognizedSchemaFields() []string {
+	seen := make(map[string]struct{})
+	var walk func(schema *Schema)
+	walk = func(schema *Schema) {
+		if schema == nil {
+			return
+		}
+		for _, field := range schema.unrecognizedFields {
+			seen[field] = struct{}{}
+		}
+		for _, sub := range schema.AnyOf {
+			walk(sub)
+		}
+		for _, sub := range schema.Properties {
+			walk(sub)
+		}
+		walk(schema.Items)
+		walk(schema.AdditionalProperties)
+		if schema.XExpansionResources != nil {
+			for _, sub := range schema.XExpansionResources.OneOf {
+				walk(sub)
+			}
+		}
+	}
+	walkContent := func(content map[string]MediaType) {
+		for _, mediaType := range content {
+			walk(mediaType.Schema)
+		}
+	}
+
+	for _, schema := range s.Components.Schemas {
+		walk(schema)
+	}
+	for _, verbs := range s.Paths {
+		for _, operation := range verbs {
+			if operation == nil {
+				continue
+			}
+			for _, param := range operation.Parameters {
+				if param != nil {
+					walk(param.Schema)
+				}
+			}
+			if operation.RequestBody != nil {
+				walkContent(operation.RequestBody.Content)
+			}
+			for _, response := range operation.Responses {
+				walkContent(response.Content)
+			}
+		}
+	}
+
+	fields := make([]string, 0, len(seen))
+	for field := range seen {
+		fields = append(fields, field)
+	}
+	sort.Strings(fields)
+	return fields
+}
